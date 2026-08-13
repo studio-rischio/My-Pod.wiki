@@ -2,13 +2,82 @@
 
 Where My Pod is going, and — more usefully — what actually stands in the way.
 
-Nothing here has a date. This is a single-maintainer project, and the honest
-status of both ports below is **not started**. They're listed because people keep
-asking, and because the interesting part is *why* they're hard: the answer is
-smaller than you'd expect at the bottom of the stack and larger than you'd expect
-at the top.
+Nothing here has a date, and the honest status of all three items below is **not
+started** — this is a single-maintainer project. They're written up anyway,
+because for each one the interesting part is *why* it isn't done, and that's
+worth more to anyone considering contributing than a list of features would be.
 
-Current release: **1.2** (macOS 15.7+, Apple silicon).
+The device table at the end is different: it's a live record of what has actually
+been put in front of hardware, and it grows from reports.
+
+Current release: **1.3** (macOS 15.7+, Apple silicon).
+
+---
+
+## 1. Library validation and artwork fetching
+
+**Status: not started.** The nearest-term of the three, and the only one that
+doesn't need a second operating system.
+
+### Why
+
+Everything My Pod gets wrong about a library, it gets wrong *silently*, on
+hardware with no error reporting. A track can copy across successfully and then
+refuse to play, and there is nothing on the iPod's screen — or in My Pod — to say
+why. This is the same argument as
+[conservative conversion](https://github.com/studio-rischio/My-Pod#how-it-works):
+a failure the user can't diagnose is much worse than one the app is noisy about.
+
+A validator would run over the scanned library and report what will go wrong
+before the sync does. The known silent failures, all of them real:
+
+| What | Why it's silent today |
+|---|---|
+| **Album has no cover art** | `ArtworkLocator` checks the album folder for `cover`/`folder`/`front`/`albumart`, then embedded art. If both miss it returns nil and the track syncs with no art, no warning. |
+| **Duration can't be read** | The iPod skips any track whose `tracklen` is zero. That's read per track during the add phase, so a failure produces a track that copies fine and won't play. |
+| **DRM'd files** | Apple Music downloads and pre-2009 Protected AAC. An unreadable file probes as nil, and nil means "leave it alone" — so it passes through unconverted and fails on the device. |
+| **Two tracks with one identity** | Matching is `(artist, album, title)`, normalized and lowercased. Files that reduce to the same key are indistinguishable to the diff and one of them never syncs. Live albums, "feat." variants and multi-disc sets do this constantly. |
+| **Files outside the layout** | The scanner walks `Root/Artist/Album/Track`. Anything at a different depth is never seen, so it can't even be reported as missing. |
+| **Filenames the parser can't read** | Track number and title come from the filename. A file that doesn't match the convention gets a strange title on the device and nothing says so. |
+| **Playlist entries pointing outside the library** | 1.3 shows this per playlist. A library-wide count would be more useful. |
+
+### Artwork fetching
+
+The natural companion: having found the albums with no cover, offer to go and get
+one. Two candidate sources, both usable without an API key — the
+**Cover Art Archive** (via MusicBrainz, which wants a descriptive User-Agent and
+about one request a second) and the **iTunes Search API**, which returns
+high-resolution art from the same catalogue most of these libraries were ripped
+from.
+
+Two design decisions worth settling up front.
+
+**Write the result into the album folder as `cover.jpg`.** Not into a hidden
+cache. `ArtworkLocator` then picks it up with no code change at all, the file
+survives the app, and every other player benefits. That's the same reasoning
+behind `.m3u` playlists and `.mypod/` conversion caches: plain files, in the
+open, that outlive the tool that made them.
+
+**This would be My Pod's first network request.** The app makes none today, and
+that's a real property worth keeping deliberate rather than losing by accident —
+looking an album up means sending part of your library's contents to a third
+party. It has to be something you invoke, never something that happens during a
+sync, and the roadmap commits to that now rather than arguing about it later.
+
+### The hard part isn't fetching
+
+It's matching. Lookups key on artist and album — which, in this app, come from
+*folder names*. The albums most likely to be missing artwork are the ones most
+likely to be named badly, so the two problems are the same problem, and a fetcher
+that assumes clean metadata will miss exactly the cases the validator flagged.
+Which is the argument for building the validator first and the fetcher second.
+
+### Not worth doing for every device
+
+Monochrome iPods have no artwork support in firmware at all — confirmed on a 4th
+generation click wheel, where syncing art is harmless and simply never appears.
+Fetching covers for one of those is pure waste, and the feature should know that
+from the device model rather than doing the work and discarding it.
 
 ---
 
@@ -44,7 +113,7 @@ iPod protocol.
 
 ---
 
-## 1. Windows build
+## 2. Windows build
 
 **Status: not started.** No branch, no prototype.
 
@@ -100,7 +169,7 @@ is a separate project after that.
 
 ---
 
-## 2. Linux build
+## 3. Linux build
 
 **Status: not started.**
 
@@ -139,18 +208,18 @@ Linux build should say which of those they actually want.
 
 ---
 
-## 3. Verified iPod models
+## 4. Verified iPod models
 
 Firmware behaviour varies more between generations than Apple's specifications
 suggest — particularly around sample rate, bit depth and HE-AAC. This table
 records what has actually been put in front of hardware, not what should work.
 
-**Verified as of v1.2.**
+**Verified as of v1.3.**
 
 | Model | Generation | Detect | Sync | Artwork | Playlists | Notes |
 |---|---|---|---|---|---|---|
 | iPod photo (U2 Special Edition) | 4th | ✅ | ✅ | ✅ | ✅ | Primary development device. Every release is checked against it. Format matrix below. |
-| iPod (click wheel, monochrome) | 4th | — | — | — | — | Untested |
+| iPod (click wheel, monochrome) | 4th | ✅ | ✅ | n/a | ✅ | Monochrome display — the hardware has no artwork support at all. Syncing art to it is harmless; it simply never appears. |
 | iPod video | 5th / 5.5th | — | — | — | — | Untested. Most-reported model for hi-res skipping. |
 | iPod classic | 6th / 6.5th | — | — | — | — | Untested |
 | iPod mini | 1st / 2nd | — | — | — | — | Untested |
@@ -159,7 +228,7 @@ records what has actually been put in front of hardware, not what should work.
 | iPod shuffle | 1st / 2nd | — | — | n/a | n/a | Untested — see below. No screen, so artwork and playlists don't apply. |
 | iPod shuffle | 3rd / 4th | — | — | n/a | n/a | Untested. VoiceOver-era firmware; least likely of the two to work. |
 
-✅ works · ❌ known not to work · — no report yet
+✅ works · ❌ known not to work · n/a not supported by the hardware · — no report yet
 
 **On shuffles specifically:** they may well already work, and nobody has checked.
 libgpod writes the `iTunesSD` database shuffles need, and it does so from inside
@@ -231,10 +300,10 @@ that names files differently would add duplicates rather than match; storage wou
 never be reclaimed; and removal would become the one operation whose meaning
 depends on which computer you're standing at.
 
-There is now a guard for the worst version of this: if the library folder scans as
+1.3 added a guard for the worst version of this: if the library folder scans as
 empty while the iPod holds tracks — an unplugged external drive, a folder that
 moved or was renamed — the sync is refused outright rather than proposed as a
-wipe. That's on `main` but **not in 1.2**; it ships with the next release.
+wipe.
 
 ## Not planned
 

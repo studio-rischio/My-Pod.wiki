@@ -10,8 +10,9 @@ does.
 
 ## Pages
 
-- **[[Roadmap]]** — Windows and Linux ports, what actually blocks each of them,
-  and the table of iPod models people have verified.
+- **[[Roadmap]]** — library validation and artwork fetching, the Windows and
+  Linux ports and what actually blocks each of them, and the table of iPod models
+  people have verified.
 
 ## Reporting something
 
