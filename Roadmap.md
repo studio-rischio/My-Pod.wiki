@@ -219,7 +219,7 @@ records what has actually been put in front of hardware, not what should work.
 | Model | Generation | Detect | Sync | Artwork | Playlists | Notes |
 |---|---|---|---|---|---|---|
 | iPod photo (U2 Special Edition) | 4th | ✅ | ✅ | ✅ | ✅ | Primary development device. Every release is checked against it. Format matrix below. |
-| iPod (click wheel, monochrome) | 4th | ✅ | ✅ | n/a | ✅ | Monochrome display — the hardware has no artwork support at all. Syncing art to it is harmless; it simply never appears. |
+| iPod (click wheel, monochrome) | 4th | ✅ | ✅ | n/a | ✅ | Monochrome display — the hardware has no artwork support at all. Syncing art to it is harmless; it simply never appears. Converted ALAC confirmed playing at 1.6, from an Intel Mac. |
 | iPod video | 5th / 5.5th | — | — | — | — | Untested. Most-reported model for hi-res skipping. |
 | iPod classic | 6th / 6.5th | — | — | — | — | Untested |
 | iPod mini | 1st / 2nd | — | — | — | — | Untested |
@@ -290,17 +290,18 @@ threshold stays where it is. See
 for the reasoning, which applies to every row of this table: **adding a
 restriction needs much less evidence than removing one.**
 
-### The Intel build is unverified on Intel hardware
+### Host Macs
 
-1.5 added an x86_64 build. It was developed on Apple silicon and smoke-tested
-under Rosetta, which exercises the same dynamic-loader path that "Library not
-loaded" failures surface on — so the bundle is known to be correct. **No Intel
-Mac has actually synced an iPod with it.** The parts most likely to differ are in
-libgpod's iTunesDB reader/writer, which is 2007-era C doing byte-order and
-struct-packing work.
+| Host | Verified | Notes |
+|---|---|---|
+| Apple silicon | ✅ | Primary development machine. |
+| Intel (x86_64) | ✅ | Verified on real Intel hardware at 1.6: reset, sync, and playback of converted ALAC. |
 
-If you have an Intel Mac running macOS 14 or later, syncing anything at all with
-it is a genuinely useful report.
+The Intel build is cross-compiled from Apple silicon against staged x86_64
+Homebrew bottles, so it was worth confirming on the real thing rather than only
+under Rosetta — the parts most likely to differ are in libgpod's iTunesDB
+reader/writer, which is 2007-era C doing byte-order and struct-packing work. It
+behaves.
 
 ### Adding your model
 
