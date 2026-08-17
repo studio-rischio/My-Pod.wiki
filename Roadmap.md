@@ -10,7 +10,36 @@ worth more to anyone considering contributing than a list of features would be.
 The device table at the end is different: it's a live record of what has actually
 been put in front of hardware, and it grows from reports.
 
-Current release: **1.6** (macOS 14+, Apple silicon and Intel).
+Current release: **1.7** (macOS 14+, Apple silicon and Intel).
+
+---
+
+## Settled in 1.7: a setting per iPod
+
+This used to sit under *Under consideration* as "per-device settings". It's done,
+and it's worth recording why it turned out to be the enabling change rather than
+a convenience.
+
+Each iPod now keeps its own quality ceiling **and** its own checked music. The
+selection half matters as much as the format half: an 8 GB nano cannot hold what
+a modded 256 GB classic holds at any codec, so a per-device ceiling on its own
+would have meant re-ticking the whole library on every swap.
+
+Two consequences worth knowing:
+
+- **Converted music is now filed per quality setting**, so a lossless iPod and an
+  AAC iPod can both stay warm and swapping re-encodes nothing. The cost is disk —
+  roughly 3× more for lossless than AAC — so Settings › Cache breaks down what
+  each quality is using and offers to delete any no iPod is on. Caches for a
+  setting nothing is using are collected automatically.
+- **Whether a file needs converting is now decided when it's synced, not when
+  it's scanned.** One library scan serves every device, and changing a quality
+  setting is instant rather than a full re-scan. That was the change that made
+  everything above affordable.
+
+It also gives *additive sync* somewhere to live. "Manage this iPod manually",
+in the iTunes sense, is now a flag on the device profile plus one branch in the
+sync diff, rather than a new concept — see **Under consideration** below.
 
 ---
 
@@ -214,12 +243,12 @@ Firmware behaviour varies more between generations than Apple's specifications
 suggest — particularly around sample rate, bit depth and HE-AAC. This table
 records what has actually been put in front of hardware, not what should work.
 
-**Verified as of v1.6.**
+**Verified as of v1.7.**
 
 | Model | Generation | Detect | Sync | Artwork | Playlists | Notes |
 |---|---|---|---|---|---|---|
 | iPod photo (U2 Special Edition) | 4th | ✅ | ✅ | ✅ | ✅ | Primary development device. Every release is checked against it. Format matrix below. |
-| iPod (click wheel, monochrome) | 4th | ✅ | ✅ | n/a | ✅ | Monochrome display — the hardware has no artwork support at all. Syncing art to it is harmless; it simply never appears. Converted ALAC confirmed playing at 1.6, from an Intel Mac. |
+| iPod (click wheel, monochrome) | 4th | ✅ | ✅ | n/a | ✅ | Monochrome display — the hardware has no artwork support at all. Syncing art to it is harmless; it simply never appears. Converted ALAC confirmed playing at 1.6, from an Intel Mac. Used alongside the U2 to verify per-iPod settings at 1.7. |
 | iPod video | 5th / 5.5th | — | — | — | — | Untested. Most-reported model for hi-res skipping. |
 | iPod classic | 6th / 6.5th | — | — | — | — | Untested |
 | iPod mini | 1st / 2nd | — | — | — | — | Untested |
@@ -337,13 +366,29 @@ empty while the iPod holds tracks — an unplugged external drive, a folder that
 moved or was renamed — the sync is refused outright rather than proposed as a
 wipe.
 
+**Where it stands after 1.7.** [PR #2](https://github.com/studio-rischio/My-Pod/pull/2)
+contributed a well-built manual-transfer path, and its author and I agreed on the
+shape: a per-device *"manage this iPod manually"* mode, closest to what iTunes
+actually did, rather than a second transfer path fighting the mirror. Manual add
+on its own isn't enough — the next ordinary sync would remove everything it added,
+because the removal diff derives from what's on the device but not in the current
+selection, and does so correctly.
+
+1.7 makes that affordable. Device profiles already exist, so the mode is a flag on
+the profile plus one branch in the diff. The remaining hard part is unchanged and
+is about identity, not plumbing: manual add reads embedded tags while the scanner
+reads filenames and folders, so the same file through the two paths can produce two
+different `TrackKey`s and match as a duplicate. That wants solving centrally, for
+every producer of a key, rather than per feature.
+
 ## Not planned
 
 - **iPod touch, iPhone, iPad.** Different protocol entirely (libimobiledevice),
   and the modern music database is DRM-gated. Different project.
 - **Relaxing the *default* conversion thresholds.** Deliberate — see above. Since
-  1.6 the limits can be raised per-install in Settings › Conversion, including
-  keeping lossless music lossless as ALAC, but the default stays on the safest
+  1.6 the limits can be raised per-install — and since 1.7 per *iPod*, in the
+  General tab — including keeping lossless music lossless as ALAC, but the
+  default stays on the safest
   rung: someone who can't tell whether their model is affected has to land on
   working behaviour without choosing it. Raising the *default* still needs
   evidence of the absence of failure across full albums on multiple models.
