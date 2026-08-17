@@ -10,7 +10,7 @@ worth more to anyone considering contributing than a list of features would be.
 The device table at the end is different: it's a live record of what has actually
 been put in front of hardware, and it grows from reports.
 
-Current release: **1.3** (macOS 15.7+, Apple silicon).
+Current release: **1.6** (macOS 14+, Apple silicon and Intel).
 
 ---
 
@@ -214,7 +214,7 @@ Firmware behaviour varies more between generations than Apple's specifications
 suggest — particularly around sample rate, bit depth and HE-AAC. This table
 records what has actually been put in front of hardware, not what should work.
 
-**Verified as of v1.3.**
+**Verified as of v1.6.**
 
 | Model | Generation | Detect | Sync | Artwork | Playlists | Notes |
 |---|---|---|---|---|---|---|
@@ -255,13 +255,32 @@ differences between files are the format and nothing else.
 | AAC-LC 256k CVBR @ 44.1 kHz (My Pod's output) | Plays |
 | AAC-LC 256k CVBR @ 48 kHz | Plays |
 | AAC-LC CBR at 160k / 256k / 320k | Plays |
+| HE-AAC 64k @ 44.1 kHz | Sounded fine — but see the caveat below |
+| **ALAC 44.1 kHz / 16-bit produced by My Pod** | **Plays, and seeks correctly** |
 
-Two things this establishes and one it doesn't.
+Three things this establishes and one it doesn't.
 
 It confirms the hi-res limit is real: 96 and 192 kHz ALAC don't play at all, so
 the conversion rules are doing load-bearing work. It also found **no crackling on
 any AAC variant**, which is the artefact most often reported second-hand — it did
 not reproduce here on synthetic material.
+
+The last row is from 1.6 and is a different kind of result: not a file bounced
+from Logic, but **My Pod's own ALAC output**, converted from the 96 kHz master
+through the app. Both playback and *seeking* were checked on the device. Seeking
+is worth naming separately, because it is exactly what went wrong the last time
+this app changed container format — true VBR AAC produced files the firmware
+couldn't index, which is why `-s 2` is pinned in the encoder. ALAC takes an
+entirely different path through afconvert, so that guarantee didn't carry over
+and had to be re-established.
+
+**The HE-AAC row is the weakest result in this table**, and is recorded that way
+deliberately. It sounded fine, but the diagnostic that would actually settle it
+was never run: firmware that decodes only the AAC-LC core reports the track's
+duration as *double* its real length, and that check went unrecorded. A 64 kbps
+file through iPod headphones can sound acceptable while missing everything above
+roughly 11 kHz. My Pod converts HE-AAC at every setting regardless, so nothing
+depends on this — but it should not be read as a pass.
 
 What it can't establish is that 48 kHz is safe. Both 48 kHz files played cleanly
 for 20 seconds, but the original reason for forcing 44.1 kHz was *intermittent*
@@ -270,6 +289,18 @@ threshold stays where it is. See
 [Why it converts more than it strictly has to](https://github.com/studio-rischio/My-Pod#how-it-works)
 for the reasoning, which applies to every row of this table: **adding a
 restriction needs much less evidence than removing one.**
+
+### The Intel build is unverified on Intel hardware
+
+1.5 added an x86_64 build. It was developed on Apple silicon and smoke-tested
+under Rosetta, which exercises the same dynamic-loader path that "Library not
+loaded" failures surface on — so the bundle is known to be correct. **No Intel
+Mac has actually synced an iPod with it.** The parts most likely to differ are in
+libgpod's iTunesDB reader/writer, which is 2007-era C doing byte-order and
+struct-packing work.
+
+If you have an Intel Mac running macOS 14 or later, syncing anything at all with
+it is a genuinely useful report.
 
 ### Adding your model
 
@@ -309,7 +340,12 @@ wipe.
 
 - **iPod touch, iPhone, iPad.** Different protocol entirely (libimobiledevice),
   and the modern music database is DRM-gated. Different project.
-- **Relaxing conversion thresholds to preserve quality.** Deliberate — see above.
+- **Relaxing the *default* conversion thresholds.** Deliberate — see above. Since
+  1.6 the limits can be raised per-install in Settings › Conversion, including
+  keeping lossless music lossless as ALAC, but the default stays on the safest
+  rung: someone who can't tell whether their model is affected has to land on
+  working behaviour without choosing it. Raising the *default* still needs
+  evidence of the absence of failure across full albums on multiple models.
   [Rockbox](https://www.rockbox.org) replaces the firmware and plays far more than
   the stock software will.
 - **Buying every iPod model to fill in the table.** Reports are how it gets
