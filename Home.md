@@ -10,9 +10,9 @@ does.
 
 ## Pages
 
-- **[[Roadmap]]** — library validation and artwork fetching, the Windows and
-  Linux ports and what actually blocks each of them, and the table of iPod models
-  people have verified.
+- **[[Roadmap]]** — what's been settled and what building it taught, library
+  validation, the Windows and Linux ports and what actually blocks each of them,
+  and the table of iPod models people have verified.
 
 ## Reporting something
 
@@ -23,3 +23,7 @@ your version, system and log attached. Or file one
 Reports that a model *worked* are as useful as reports that one didn't — the
 verification table is mostly empty, and "it just worked on a 5th gen" is a row
 nobody thinks to send.
+
+If the app's header reads **Invalid / Unknown**, that's an iPod restored by
+something modern, which used to mean album art silently never synced. Since 1.9
+the app offers to fix it — but say so in the report anyway.
