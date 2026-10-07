@@ -327,21 +327,50 @@ records what has actually been put in front of hardware, not what should work.
 | iPod mini | 1st / 2nd | — | — | — | — | Untested |
 | iPod nano | 1st, 3rd–5th | — | — | — | — | Untested |
 | iPod nano | 6th / 7th | — | — | — | — | Untested. These use the newer SQLite database rather than the classic iTunesDB; libgpod's support for it is partial. |
-| iPod shuffle | 1st / 2nd | — | — | n/a | n/a | Untested — see below. No screen, so artwork and playlists don't apply. |
+| iPod shuffle | 2nd | ✅ | ✅ | n/a | n/a | Verified on a 1 GB blue (A949) — see below. Detection, identification and the copy all worked first time, but **nothing played until a libgpod bug was fixed**: the shuffle's own `iTunesSD` database was written with every track flagged *skip when shuffling*, so with the switch on shuffle the device blinked green/orange over a full database. Fixed after 1.9; ships in the next release. 51 tracks of AAC confirmed playing, 14 of them at 48 kHz under the `aac48` setting — a listen, not an album-length test. |
+| iPod shuffle | 1st | — | — | n/a | n/a | Untested, but it reads the same `iTunesSD` format as the 2nd gen, so the fix above applies to it too. |
 | iPod shuffle | 3rd / 4th | — | — | n/a | n/a | Untested. VoiceOver-era firmware; least likely of the two to work. |
 
 ✅ works · ❌ known not to work · n/a not supported by the hardware · — no report yet
 
-**On shuffles specifically:** they may well already work, and nobody has checked.
-libgpod writes the `iTunesSD` database shuffles need, and it does so from inside
-the same `itdb_write` call My Pod already makes — the dispatch is in
-[`itdb_itunesdb.c`](https://github.com/studio-rischio/My-Pod/blob/main/core/libgpod/src/itdb_itunesdb.c#L6139),
-conditional on `itdb_device_is_shuffle`. So there's no missing code path; there's
-just no evidence. What's likely to need attention is everything around it —
-detection (a shuffle mounts as a normal volume with an `iPod_Control/` folder, so
-this should work), and a UI built around album art and playlists that a shuffle
-has no use for. **If you have one, this is the single most valuable report you
-could send.**
+**On shuffles specifically.** This paragraph used to say a shuffle *"may well
+already work, and nobody has checked"*, because libgpod writes the `iTunesSD`
+database shuffles need from inside the same `itdb_write` call My Pod already
+makes. Someone checked. The prediction was half right — the code path was there
+and the parts around it (detection, a UI built around art and playlists) were fine
+— and half wrong, because the code path had a bug: libgpod's old-format
+`iTunesSD` writer stores the shuffle flag unnegated, when in that format `0`
+means *skip while shuffling*. Its own format notes say so, and its newer-format
+writer gets it right; upstream still has the bug. The symptom is a device that
+copies 51 tracks, builds its own stats file for all 51, and then blinks
+green/orange for "no songs" with the switch on shuffle — while playing normally in
+play-in-order mode, which is what makes it look like a hardware fault.
+
+Four things to know before syncing one, all learned on this device:
+
+- **It has to be identified first.** Not for artwork — a shuffle has none — but
+  because libgpod only writes `iTunesSD` when it knows the device *is* a shuffle
+  (`itdb_device_is_shuffle` reads the generation from `SysInfo`). An unidentified
+  shuffle gets a perfectly good `iTunesDB` that its firmware never reads, and
+  plays nothing. The shuffle reports a FireWire GUID as its USB serial, so the
+  model has to be picked by hand; the picker now lists each colour once (libgpod's
+  table has the blue 1 GB under three part numbers, and any of them is fine).
+- **Finder will erase it.** Finder still syncs iPods automatically on connect,
+  and with nothing assigned to the shuffle in Music that sync removes everything
+  My Pod wrote — observed as the Music folders emptying and `iTunesSD` shrinking to
+  an 18-byte header within a minute of reconnecting. A shuffle has no per-device
+  *Automatically sync* checkbox, and current macOS has no switch in Music or
+  Finder either, so it's a Terminal job:
+  `defaults write com.apple.AMPDevicesAgent dontAutomaticallySyncIPods -bool true`
+  then `killall AMPDevicesAgent`. It applies to every iPod.
+- **It needs *Enable disk use* ticked in Finder** to mount as a volume at all.
+  There's no disk-mode key combination on a device without a screen.
+- **The sync log used to lie about it**, reporting *"this iPod isn't identified"*
+  for the covers it couldn't write on a device that was identified and simply has
+  no screen. Also fixed.
+
+Both 48 kHz rows in the table above come with the same caveat as the iPod photo's:
+a track playing is not an album not skipping.
 
 ### Format results — iPod photo (4th gen)
 
